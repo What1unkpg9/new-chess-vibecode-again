@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>ChessLab — шахматы против Stockfish</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- Встроенный SVG-спрайт фигур: без внешних изображений и шрифтов -->
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="pc-p" viewBox="0 0 45 45">
+      <circle cx="22.5" cy="12" r="5.6"/>
+      <path d="M22.5 16.8c-2.3 0-4.2 1.9-4.2 4.2 0 1.3.6 2.5 1.5 3.3-2 2.6-3.8 6.7-3.8 10.2 0 1.6.4 2.7 1 3.5h11c.6-.8 1-1.9 1-3.5 0-3.5-1.8-7.6-3.8-10.2.9-.8 1.5-2 1.5-3.3 0-2.3-1.9-4.2-4.2-4.2z"/>
+      <rect x="10" y="36.5" width="25" height="5.5" rx="2.2"/>
+    </symbol>
+    <symbol id="pc-r" viewBox="0 0 45 45">
+      <path d="M11 7h5v4.2h4.6V7h3.8v4.2H29V7h5v12.5H11z"/>
+      <path d="M14 19.5h17l-2 16.5H16z"/>
+      <rect x="10" y="35.5" width="25" height="6" rx="2"/>
+      <path class="detail" d="M15.5 24h14M16.5 29h12"/>
+    </symbol>
+    <symbol id="pc-n" viewBox="0 0 45 45">
+      <path d="M12.5 24.5c-1-2-.5-4 1.5-5l6.5-10.5 2.5 5 2.5-4c6 3 9.5 9.5 9.5 16.5v12h-18v-5.5c0-3.5-2-6-5-8.5z"/>
+      <circle class="eye" cx="20.5" cy="17.5" r="1.1"/>
+      <path class="detail" d="M23 13.5c2.5 2.5 4 5.5 4.5 9M29 23.5c.5 4 .3 8-.5 11.5"/>
+    </symbol>
+    <symbol id="pc-b" viewBox="0 0 45 45">
+      <circle cx="22.5" cy="7.5" r="2.6"/>
+      <path d="M22.5 10.5c-5.2 4.1-7.5 8.7-7.5 13.2 0 2.3 1 4.3 2.7 5.5l-1.2 4.3h12l-1.2-4.3c1.7-1.2 2.7-3.2 2.7-5.5 0-4.5-2.3-9.1-7.5-13.2z"/>
+      <path class="detail" d="M22.5 17v7M19 20.5h7"/>
+      <rect x="11" y="33" width="23" height="7" rx="2.2"/>
+    </symbol>
+    <symbol id="pc-q" viewBox="0 0 45 45">
+      <circle cx="9" cy="11" r="2.2"/>
+      <circle cx="16.5" cy="9" r="2.2"/>
+      <circle cx="22.5" cy="8" r="2.2"/>
+      <circle cx="28.5" cy="9" r="2.2"/>
+      <circle cx="36" cy="11" r="2.2"/>
+      <path d="M9 12l3.5 8 4-10 6 10 4-10 4 10 3.5-8-1.5 16H10.5z"/>
+      <path d="M12 28h21l-2 8H14z"/>
+      <rect x="10" y="35.5" width="25" height="6" rx="2"/>
+      <path class="detail" d="M12 30.5h21M13 33h19"/>
+    </symbol>
+    <symbol id="pc-k" viewBox="0 0 45 45">
+      <path d="M21.2 3.5h2.6v3.7h3.7v2.6h-3.7v3.7h-2.6v-3.7h-3.7V7.2h3.7z"/>
+      <path d="M22.5 14c-6.3 0-11 4.4-11 10 0 3.3 1.7 6.2 4.4 7.9l-1.4 4.6h16l-1.4-4.6c2.7-1.7 4.4-4.6 4.4-7.9 0-5.6-4.7-10-11-10z"/>
+      <path class="detail" d="M15 23.5c2.5-2.5 12.5-2.5 15 0M14 27c3-2.5 14-2.5 17 0"/>
+      <rect x="9.5" y="36" width="26" height="5.5" rx="2.2"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">♞</span>
+      <span>ChessLab</span>
+      <span class="badge">Stockfish 19 Lite</span>
+    </div>
+
+    <div class="mode-switch" role="group" aria-label="Режим работы">
+      <button type="button" class="mode-btn active" data-mode="play">Игра</button>
+      <button type="button" class="mode-btn" data-mode="analyze">Анализ</button>
+    </div>
+
+    <div class="engine-status" id="engineStatus" title="Состояние шахматного движка">
+      <span class="dot loading" id="engineDot"></span>
+      <span id="engineStatusText">Загрузка движка…</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="board-col" aria-label="Шахматная доска">
+      <div class="board-row">
+        <aside class="eval-col" id="evalCol" aria-label="Оценка позиции">
+          <div class="eval-bar" id="evalBar" role="img" aria-label="Шкала оценки">
+            <div class="eval-white" id="evalWhite"></div>
+            <div class="eval-line"></div>
+          </div>
+          <div class="eval-score" id="evalScore">—</div>
+        </aside>
+
+        <div class="board-shell" id="boardShell">
+          <svg id="board" class="board" viewBox="0 0 800 800" role="application"
+               aria-label="Шахматная доска. Ходы: клик или перетаскивание."></svg>
+        </div>
+      </div>
+
+      <div class="status-line" id="statusLine" aria-live="polite"></div>
+
+      <div class="board-controls">
+        <button type="button" class="btn primary" id="btnNew" title="Новая партия (N)">＋ Новая партия</button>
+        <button type="button" class="btn" id="btnFlip" title="Перевернуть доску (F)">⇅ Перевернуть</button>
+        <div class="nav-group" role="group" aria-label="Навигация по истории">
+          <button type="button" class="btn icon" id="btnStart" title="В начало (Home)" aria-label="В начало">&vert;&lt;</button>
+          <button type="button" class="btn icon" id="btnPrev" title="Назад (←)" aria-label="Назад">&lt;</button>
+          <button type="button" class="btn icon" id="btnNext" title="Вперёд (→)" aria-label="Вперёд">&gt;</button>
+          <button type="button" class="btn icon" id="btnEnd" title="В конец (End)" aria-label="В конец">&gt;&vert;</button>
+        </div>
+        <div class="ply-info" id="plyInfo">0 / 0</div>
+      </div>
+
+      <div class="chart-wrap" id="chartWrap" hidden>
+        <div class="chart-head">
+          <span>График оценки</span>
+          <span class="chart-hint">клик по графику — переход к ходу</span>
+        </div>
+        <svg id="evalChart" viewBox="0 0 800 130" preserveAspectRatio="none" role="img"
+             aria-label="График оценки партии"></svg>
+      </div>
+
+      <div class="hint-line">← → навигация · Home / End · F перевернуть · N новая партия · Esc отмена</div>
+    </section>
+
+    <aside class="side" aria-label="Панель управления">
+      <section class="panel settings-panel" id="playPanel">
+        <h3>Соперник</h3>
+        <div class="field">
+          <div class="field-head"><span>Ваш цвет</span><span class="muted" id="colorCaption">Белые</span></div>
+          <div class="segmented" role="group" aria-label="Выбор цвета">
+            <button type="button" class="seg-btn active" data-color="w">Белые</button>
+            <button type="button" class="seg-btn" data-color="b">Чёрные</button>
+            <button type="button" class="seg-btn" data-color="random">Случайно</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-head"><span>Сила игры</span><span class="value" id="skillValue">10 / 20</span></div>
+          <input type="range" id="skillRange" min="0" max="20" step="1" value="10" aria-label="Skill Level">
+          <div class="range-note"><span id="skillHint">Средний</span><span class="muted">Skill Level</span></div>
+        </div>
+
+        <div class="field">
+          <div class="field-head"><span id="limitLabel">Время на ход</span><span class="value" id="timeValue">0.5 с</span></div>
+          <div class="segmented two" id="limitSwitch" role="group" aria-label="Ограничение движка">
+            <button type="button" class="seg-btn active" data-limit="time">Время</button>
+            <button type="button" class="seg-btn" data-limit="depth">Глубина</button>
+          </div>
+          <input type="range" id="timeRange" min="100" max="3000" step="100" value="500" aria-label="Ограничение движка">
+          <div class="range-note"><span id="limitMin">Быстрее</span><span class="muted" id="limitMax">Сильнее</span></div>
+        </div>
+      </section>
+
+      <section class="panel moves-panel">
+        <div class="moves-head">
+          <h3>Партия</h3>
+          <span class="result-badge" id="resultBadge" hidden></span>
+        </div>
+        <div class="moves" id="moveList" aria-label="История ходов"></div>
+      </section>
+
+      <section class="panel analysis-panel">
+        <h3>Анализ</h3>
+        <button type="button" class="btn wide accent" id="btnAnalyzeAll">Анализировать всю партию</button>
+        <div class="analysis-note">Глубина 12 · CPL, точность и график оценки</div>
+        <div class="analysis-progress" id="analysisProgress" hidden>
+          <div class="progress-head">
+            <span id="analysisLabel">Анализ…</span>
+            <button type="button" class="link-btn" id="btnCancelAnalysis">Отмена</button>
+          </div>
+          <div class="track"><div class="bar" id="analysisBar"></div></div>
+        </div>
+        <div class="accuracy" id="accuracyCards" hidden></div>
+        <div class="legend" id="markLegend" hidden>
+          <span class="mark best">★</span> лучший
+          <span class="mark excellent">!</span> отличный
+          <span class="mark inaccuracy">?!</span> неточность
+          <span class="mark mistake">?</span> ошибка
+          <span class="mark blunder">??</span> зевок
+        </div>
+      </section>
+
+      <section class="panel">
+        <h3>PGN</h3>
+        <textarea id="pgnText" class="text-area" spellcheck="false" rows="6"
+                  placeholder="Вставьте PGN и нажмите «Загрузить»" aria-label="PGN"></textarea>
+        <div class="btn-row">
+          <button type="button" class="btn small" id="btnImportPgn">Загрузить</button>
+          <button type="button" class="btn small" id="btnCopyPgn">Копировать</button>
+          <button type="button" class="btn small" id="btnDownloadPgn">Скачать</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h3>FEN</h3>
+        <input type="text" id="fenInput" class="text-input" spellcheck="false" aria-label="FEN позиции">
+        <div class="btn-row">
+          <button type="button" class="btn small" id="btnLoadFen">Загрузить FEN</button>
+          <button type="button" class="btn small" id="btnCopyFen">Копировать</button>
+        </div>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<div class="modal" id="promotionModal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="promoTitle">
+    <h2 id="promoTitle">Превращение пешки</h2>
+    <p class="muted">Выберите фигуру</p>
+    <div class="promo-grid" id="promoGrid"></div>
+    <button type="button" class="btn small modal-cancel" id="btnPromoCancel">Отмена (Esc)</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="libs/chess.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
